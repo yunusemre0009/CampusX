@@ -1,4 +1,5 @@
 import RegisterScreen from './RegisterScreen';
+import HomeScreen from './HomeScreen';
 import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
 import {
@@ -14,6 +15,34 @@ export default function App() {
   const [showRegister, setShowRegister] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [errorMessage, setErrorMessage] = useState('');
+const [isLoggedIn, setIsLoggedIn] = useState(false);
+
+const handleLogin = () => {
+  setErrorMessage('');
+
+  if (!email.trim() || !password.trim()) {
+    setErrorMessage('Lütfen tüm alanları doldurun.');
+    return;
+  }
+
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+  if (!emailRegex.test(email.trim())) {
+    setErrorMessage('Geçerli bir e-posta giriniz.');
+    return;
+  }
+
+  if (password.length < 6) {
+    setErrorMessage('Şifre en az 6 karakter olmalıdır.');
+    return;
+  }
+
+  setIsLoggedIn(true);
+};
+if (isLoggedIn) {
+  return <HomeScreen />;
+}
   if (showRegister) {
   return (
     <RegisterScreen
@@ -56,8 +85,12 @@ export default function App() {
         value={password}
         onChangeText={setPassword}
       />
-
-      <TouchableOpacity style={styles.button}>
+{errorMessage !== '' && (
+  <Text style={{ color: '#EF4444', marginBottom: 12 }}>
+    {errorMessage}
+  </Text>
+)}
+      <TouchableOpacity style={styles.button} onPress={handleLogin}>
         <Text style={styles.buttonText}>Giriş Yap</Text>
       </TouchableOpacity>
 
