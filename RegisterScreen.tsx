@@ -8,6 +8,8 @@ import {
   Keyboard,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import { createUserWithEmailAndPassword } from 'firebase/auth';
+import { auth } from './firebase';
 
 type RegisterScreenProps = {
   onBack: () => void;
@@ -27,7 +29,7 @@ export default function RegisterScreen({
 const passwordRef = useRef<React.ElementRef<typeof TextInput>>(null);
 const confirmRef = useRef<React.ElementRef<typeof TextInput>>(null);
 
-  const handleRegister = () => {
+  const handleRegister = async () => {
     Keyboard.dismiss();
     setErrorMessage('');
     setSuccessMessage('');
@@ -59,7 +61,18 @@ const confirmRef = useRef<React.ElementRef<typeof TextInput>>(null);
       return;
     }
 
-    setSuccessMessage('Bilgiler başarıyla doğrulandı.');
+   try {
+  await createUserWithEmailAndPassword(
+    auth,
+    email.trim(),
+    password
+  );
+
+  setSuccessMessage('Kayıt başarıyla oluşturuldu!');
+} catch (error: any) {
+  console.log(error);
+  setErrorMessage(error.code || error.message);
+}
   };
 
   return (

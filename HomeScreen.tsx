@@ -12,11 +12,18 @@ import {
   SectionList,
   TextInput,
 } from 'react-native';
+
 import { StatusBar } from 'expo-status-bar';
 import { getProducts, Product } from './api';
+import AddListingScreen from './AddListingScreen';
+import { collection, getDocs, doc, deleteDoc, updateDoc } from 'firebase/firestore';
+import { db, auth } from './firebase';
 
-export default function HomeScreen() {
-
+export default function HomeScreen(
+  { onLogout }: { onLogout: () => Promise<void> }
+) {
+  const [showAddListing, setShowAddListing] = useState(false);
+const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [products, setProducts] = useState<Product[]>([]);
   const [search, setSearch] = useState('');
 const [selectedCategory, setSelectedCategory] = useState('all');
@@ -52,21 +59,139 @@ const sections = categories
 
     try {
       const data = await getProducts();
-      setProducts(data);
+
+const snapshot = await getDocs(
+  collection(db, 'ilanlar')
+);
+
+const firebaseProducts: Product[] = snapshot.docs.map((doc) => ({
+  id: doc.id,
+  title: doc.data().title,
+  description: doc.data().description,
+  price: doc.data().price,
+  category: doc.data().category,
+  thumbnail: '',
+  source: 'firebase',
+  userId: doc.data().userId,
+}));
+
+setProducts([...firebaseProducts, ...data]);
     } catch {
       setError('Ürünler yüklenemedi.');
     } finally {
       setLoading(false);
     }
   };
+const handleDelete = async (item: Product) => {
+  if (
+    item.source !== 'firebase' ||
+    !auth.currentUser ||
+    item.userId !== auth.currentUser.uid
+  ) {
+    return;
+  }
 
+  try {
+    await deleteDoc(doc(db, 'ilanlar', String(item.id)));
+
+    setProducts((prev) =>
+      prev.filter((product) =>
+        !(product.source === 'firebase' && product.id === item.id)
+      )
+    );
+  } catch (error) {
+    console.error('İlan silinemedi:', error);
+  }
+};const handleUpdate = async (item: Product) => {
+  if (
+    item.source !== 'firebase' ||
+    !auth.currentUser ||
+    item.userId !== auth.currentUser.uid
+  ) return;
+
+  try {
+    await updateDoc(doc(db, 'ilanlar', String(item.id)), {
+      title: item.title,
+      description: item.description,
+      category: item.category,
+      price: item.price,
+    });
+
+    setEditingProduct(null);
+    await loadProducts();
+  } catch (error) {
+    console.error('İlan güncellenemedi:', error);
+  }
+};
   useEffect(() => {
     loadProducts();
   }, []);
+  if (editingProduct) {
+  return (
+    <View style={styles.container}>
+      <Text style={styles.logo}>İlanı Düzenle</Text>
+
+      <TextInput
+        style={{ color: 'white', padding: 15, backgroundColor: '#1E293B', marginBottom: 15 }}
+        value={editingProduct.title}
+        onChangeText={(title) =>
+          setEditingProduct({ ...editingProduct, title })
+        }
+      />
+
+      <TextInput
+        style={{ color: 'white', padding: 15, backgroundColor: '#1E293B', marginBottom: 15 }}
+        value={String(editingProduct.price)}
+        keyboardType="numeric"
+        onChangeText={(price) =>
+          setEditingProduct({ ...editingProduct, price: Number(price) })
+        }
+      />
+
+      <TouchableOpacity
+        style={{ backgroundColor: '#38BDF8', padding: 15, borderRadius: 10 }}
+        onPress={() => {
+          if (!editingProduct.title.trim() || !Number.isFinite(editingProduct.price) || editingProduct.price <= 0) return;
+          handleUpdate(editingProduct);
+        }}
+      >
+        <Text>Değişiklikleri Kaydet</Text>
+      </TouchableOpacity>
+
+      <TouchableOpacity onPress={() => setEditingProduct(null)}>
+        <Text style={{ color: 'white', padding: 15 }}>İptal</Text>
+      </TouchableOpacity>
+    </View>
+  );
+}
+  if (showAddListing) {
+  return (
+    <AddListingScreen
+      onBack={() => setShowAddListing(false)}
+    />
+  );
+}
  
 const listHeader = (
   <View>
     <Text style={styles.logo}>CampusX</Text>
+    <TouchableOpacity
+  onPress={onLogout}
+  style={{
+    backgroundColor: '#DC2626',
+    padding: 12,
+    borderRadius: 10,
+    marginBottom: 15,
+  }}
+>
+  <Text style={{
+    color: '#FFFFFF',
+    textAlign: 'center',
+    fontWeight: 'bold',
+  }}>
+    Çıkış Yap
+  </Text>
+</TouchableOpacity>
 
     <Text style={styles.welcome}>
       Hoş Geldiniz!
@@ -85,7 +210,24 @@ const listHeader = (
         satın al veya takas et.
       </Text>
     </View>
-
+<TouchableOpacity
+  onPress={() => setShowAddListing(true)}
+  style={{
+    backgroundColor: '#38BDF8',
+    padding: 15,
+    borderRadius: 12,
+    marginBottom: 20,
+    alignItems: 'center',
+  }}
+>
+  <Text style={{
+    color: '#0F172A',
+    fontSize: 16,
+    fontWeight: 'bold',
+  }}>
+    + İlan Ekle
+  </Text>
+</TouchableOpacity>
     <TextInput
       placeholder="İlanlarda ara..."
       placeholderTextColor="#94A3B8"
@@ -168,9 +310,50 @@ const renderProduct = ({ item }: { item: Product }) => (
     <View style={styles.productInfo}>
       <Text style={styles.productTitle}>{item.title}</Text>
       <Text style={styles.category}>{item.category}</Text>
-      <Text style={styles.price}>
-        ${item.price.toFixed(2)}
+     <Text style={styles.price}>
+  {item.source === 'firebase'
+    ? `${item.price.toFixed(2)} TL`
+    : `$${item.price.toFixed(2)}`}
+</Text>
+{item.source === 'firebase' &&
+  auth.currentUser &&
+  item.userId === auth.currentUser.uid && (
+    <TouchableOpacity
+      onPress={() => handleDelete(item)}
+      style={{
+        backgroundColor: '#DC2626',
+        padding: 10,
+        borderRadius: 8,
+        marginTop: 10,
+        alignSelf: 'flex-start',
+      }}
+    >
+      <Text style={{
+        color: '#FFFFFF',
+        fontWeight: 'bold',
+      }}>
+        İlanı Sil
       </Text>
+    </TouchableOpacity>
+)}
+{item.source === 'firebase' &&
+  auth.currentUser &&
+  item.userId === auth.currentUser.uid && (
+    <TouchableOpacity
+      onPress={() => setEditingProduct(item)}
+      style={{
+        backgroundColor: '#38BDF8',
+        padding: 8,
+        borderRadius: 8,
+        marginTop: 8,
+        alignSelf: 'flex-start',
+      }}
+    >
+      <Text style={{ color: '#0F172A', fontWeight: 'bold' }}>
+        İlanı Düzenle
+      </Text>
+    </TouchableOpacity>
+)}
     </View>
   </View>
 );

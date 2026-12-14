@@ -2,6 +2,9 @@ import RegisterScreen from './RegisterScreen';
 import HomeScreen from './HomeScreen';
 import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
+import { auth } from './firebase';
+import { signInWithEmailAndPassword } from 'firebase/auth';
+import { signOut } from 'firebase/auth';
 import {
   StyleSheet,
   Text,
@@ -18,7 +21,7 @@ export default function App() {
   const [errorMessage, setErrorMessage] = useState('');
 const [isLoggedIn, setIsLoggedIn] = useState(false);
 
-const handleLogin = () => {
+const handleLogin = async () => {
   setErrorMessage('');
 
   if (!email.trim() || !password.trim()) {
@@ -38,10 +41,32 @@ const handleLogin = () => {
     return;
   }
 
-  setIsLoggedIn(true);
+  try {
+    await signInWithEmailAndPassword(
+      auth,
+      email.trim(),
+      password
+    );
+
+    setIsLoggedIn(true);
+  } catch (error) {
+    setErrorMessage('Giriş başarısız. E-posta, şifre veya internet bağlantınızı kontrol edin.');
+  }
 };
 if (isLoggedIn) {
-  return <HomeScreen />;
+  return (
+    <HomeScreen
+      onLogout={async () => {
+        try {
+          await signOut(auth);
+          setIsLoggedIn(false);
+          setPassword('');
+        } catch (error) {
+          console.error(error);
+        }
+      }}
+    />
+  );
 }
   if (showRegister) {
   return (

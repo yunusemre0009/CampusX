@@ -1,10 +1,12 @@
 export type Product = {
-  id: number;
+  id: number | string;
   title: string;
   description: string;
   price: number;
   thumbnail: string;
   category: string;
+  userId?: string;
+  source?: 'firebase' | 'api';
 };
 
 export async function getProducts(): Promise<Product[]> {
