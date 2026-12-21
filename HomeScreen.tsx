@@ -23,6 +23,7 @@ export default function HomeScreen(
   { onLogout }: { onLogout: () => Promise<void> }
 ) {
   const [showAddListing, setShowAddListing] = useState(false);
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
 const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [products, setProducts] = useState<Product[]>([]);
   const [search, setSearch] = useState('');
@@ -70,7 +71,7 @@ const firebaseProducts: Product[] = snapshot.docs.map((doc) => ({
   description: doc.data().description,
   price: doc.data().price,
   category: doc.data().category,
-  thumbnail: '',
+  thumbnail: doc.data().thumbnail || '',
   source: 'firebase',
   userId: doc.data().userId,
 }));
@@ -101,6 +102,7 @@ const handleDelete = async (item: Product) => {
     );
   } catch (error) {
     console.error('İlan silinemedi:', error);
+    setError('İlan silinemedi. Lütfen tekrar deneyin.');
   }
 };const handleUpdate = async (item: Product) => {
   if (
@@ -121,11 +123,58 @@ const handleDelete = async (item: Product) => {
     await loadProducts();
   } catch (error) {
     console.error('İlan güncellenemedi:', error);
+    setError('İlan güncellenemedi. Lütfen tekrar deneyin.');
+setEditingProduct(null);
   }
 };
   useEffect(() => {
     loadProducts();
   }, []);
+  if (selectedProduct) {
+  return (
+    <ScrollView style={styles.container}>
+      <TouchableOpacity
+        onPress={() => setSelectedProduct(null)}
+      >
+        <Text style={styles.price}>← Geri Dön</Text>
+      </TouchableOpacity>
+
+      {selectedProduct.thumbnail ? (
+        <Image
+          source={{ uri: selectedProduct.thumbnail }}
+          style={{
+            width: '100%',
+            height: 250,
+            borderRadius: 15,
+            marginTop: 20,
+          }}
+          resizeMode="contain"
+        />
+      ) : null}
+
+      <Text style={styles.welcome}>
+        {selectedProduct.title}
+      </Text>
+
+      <Text style={styles.price}>
+        {selectedProduct.price.toFixed(2)}
+        {selectedProduct.source === 'firebase' ? ' TL' : ' $'}
+      </Text>
+
+      <Text style={styles.category}>
+        Kategori: {selectedProduct.category}
+      </Text>
+
+      <Text style={styles.sectionTitle}>
+        Ürün Açıklaması
+      </Text>
+
+      <Text style={styles.cardText}>
+        {selectedProduct.description || 'Açıklama bulunmuyor.'}
+      </Text>
+    </ScrollView>
+  );
+}
   if (editingProduct) {
   return (
     <View style={styles.container}>
@@ -167,7 +216,10 @@ const handleDelete = async (item: Product) => {
   if (showAddListing) {
   return (
     <AddListingScreen
-      onBack={() => setShowAddListing(false)}
+      onBack={() => {
+  setShowAddListing(false);
+  loadProducts();
+}}
     />
   );
 }
@@ -308,7 +360,12 @@ const renderProduct = ({ item }: { item: Product }) => (
       style={styles.productImage}
     />
     <View style={styles.productInfo}>
-      <Text style={styles.productTitle}>{item.title}</Text>
+      <TouchableOpacity onPress={() => setSelectedProduct(item)}>
+  <Text style={styles.productTitle}>{item.title}</Text>
+  <Text style={{ color: '#38BDF8', marginTop: 5 }}>
+    İlan Detaylarını Gör →
+  </Text>
+</TouchableOpacity>
       <Text style={styles.category}>{item.category}</Text>
      <Text style={styles.price}>
   {item.source === 'firebase'

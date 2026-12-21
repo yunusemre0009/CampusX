@@ -6,7 +6,10 @@ import {
   TouchableOpacity,
   ScrollView,
   ActivityIndicator,
+  Image,
+  Platform,
 } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
 import { StatusBar } from 'expo-status-bar';
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
 import { auth, db } from './firebase';
@@ -20,16 +23,66 @@ export default function AddListingScreen({ onBack }: Props) {
   const [description, setDescription] = useState('');
   const [category, setCategory] = useState('');
   const [price, setPrice] = useState('');
+  const [photo, setPhoto] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+
+  const pickImage = async () => {
+    setError('');
+
+    try {
+      if (Platform.OS !== 'web') {
+        const permission =
+          await ImagePicker.requestMediaLibraryPermissionsAsync();
+
+        if (!permission.granted) {
+          setError('Galeri erişim izni vermelisiniz.');
+          return;
+        }
+      }
+
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        quality: 0.3,
+        base64: true,
+      });
+
+      if (!result.canceled) {
+        const asset = result.assets[0];
+
+        if (!asset.base64) {
+          setError('Fotoğraf okunamadı.');
+          return;
+        }
+
+        const imageData =
+          `data:${asset.mimeType || 'image/jpeg'};base64,${asset.base64}`;
+
+        if (imageData.length > 700000) {
+          setError('Fotoğraf çok büyük. Daha küçük bir fotoğraf seçin.');
+          return;
+        }
+
+        setPhoto(imageData);
+      }
+    } catch (err) {
+      console.error(err);
+      setError('Fotoğraf seçilemedi.');
+    }
+  };
 
   const handleAddListing = async () => {
     setError('');
     setSuccess('');
 
-    if (!title.trim() || !description.trim() ||
-        !category.trim() || !price.trim()) {
+    if (
+      !title.trim() ||
+      !description.trim() ||
+      !category.trim() ||
+      !price.trim()
+    ) {
       setError('Lütfen tüm alanları doldurun.');
       return;
     }
@@ -56,6 +109,7 @@ export default function AddListingScreen({ onBack }: Props) {
         description: description.trim(),
         category: category.trim(),
         price: numericPrice,
+        thumbnail: photo,
         userId: user.uid,
         createdAt: serverTimestamp(),
       });
@@ -65,6 +119,7 @@ export default function AddListingScreen({ onBack }: Props) {
       setDescription('');
       setCategory('');
       setPrice('');
+      setPhoto('');
     } catch (err) {
       console.error(err);
       setError('İlan eklenemedi. Tekrar deneyin.');
@@ -84,12 +139,42 @@ export default function AddListingScreen({ onBack }: Props) {
       <Text style={styles.logo}>CampusX</Text>
       <Text style={styles.title}>Yeni İlan Ekle</Text>
 
+      <TouchableOpacity
+        style={styles.photoButton}
+        onPress={pickImage}
+        disabled={loading}
+      >
+        <Text style={styles.photoText}>
+          {photo ? 'Fotoğrafı Değiştir' : '+ Fotoğraf Seç'}
+        </Text>
+      </TouchableOpacity>
+
+      {photo ? (
+        <>
+          <Image
+            source={{ uri: photo }}
+            style={styles.preview}
+            resizeMode="contain"
+          />
+
+          <TouchableOpacity
+            onPress={() => setPhoto('')}
+            disabled={loading}
+          >
+            <Text style={styles.removePhoto}>
+              Fotoğrafı Kaldır
+            </Text>
+          </TouchableOpacity>
+        </>
+      ) : null}
+
       <TextInput
         style={styles.input}
         placeholder="İlan başlığı"
         placeholderTextColor="#94A3B8"
         value={title}
         onChangeText={setTitle}
+        maxLength={150}
       />
 
       <TextInput
@@ -98,6 +183,7 @@ export default function AddListingScreen({ onBack }: Props) {
         placeholderTextColor="#94A3B8"
         value={description}
         onChangeText={setDescription}
+        maxLength={2000}
         multiline
       />
 
@@ -107,6 +193,7 @@ export default function AddListingScreen({ onBack }: Props) {
         placeholderTextColor="#94A3B8"
         value={category}
         onChangeText={setCategory}
+        maxLength={100}
       />
 
       <TextInput
@@ -140,7 +227,10 @@ export default function AddListingScreen({ onBack }: Props) {
         )}
       </TouchableOpacity>
 
-      <TouchableOpacity onPress={onBack}>
+      <TouchableOpacity
+        onPress={onBack}
+        disabled={loading}
+      >
         <Text style={styles.back}>
           Ana Sayfaya Dön
         </Text>
@@ -186,6 +276,33 @@ const styles = StyleSheet.create({
   description: {
     minHeight: 120,
     textAlignVertical: 'top',
+  },
+  photoButton: {
+    backgroundColor: '#1E293B',
+    borderWidth: 1,
+    borderColor: '#38BDF8',
+    borderStyle: 'dashed',
+    borderRadius: 12,
+    padding: 25,
+    alignItems: 'center',
+    marginBottom: 15,
+  },
+  photoText: {
+    color: '#38BDF8',
+    fontSize: 16,
+    fontWeight: 'bold',
+  },
+  preview: {
+    width: '100%',
+    height: 220,
+    borderRadius: 12,
+    backgroundColor: '#1E293B',
+    marginBottom: 10,
+  },
+  removePhoto: {
+    color: '#EF4444',
+    textAlign: 'center',
+    marginBottom: 15,
   },
   button: {
     backgroundColor: '#38BDF8',
