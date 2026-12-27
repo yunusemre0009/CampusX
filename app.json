@@ -4,22 +4,28 @@
     "slug": "CampusX-RN",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/icon.png",
+    "icon": "./assets/campusx/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
-        "monochromeImage": "./assets/android-icon-monochrome.png"
+        "backgroundColor": "#173F35",
+        "foregroundImage": "./assets/campusx/adaptive.png"
       },
       "predictiveBackGestureEnabled": false
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/campusx/icon.png"
+    },
+    "plugins": [
+      "expo-video"
+    ],
+    "splash": {
+      "image": "./assets/campusx/adaptive.png",
+      "backgroundColor": "#173F35",
+      "resizeMode": "contain"
     }
   }
 }
